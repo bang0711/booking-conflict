@@ -8,6 +8,7 @@
     "node": ">=22.6"
   },
   "scripts": {
+    "postinstall": "prisma generate",
     "migrate": "prisma migrate deploy",
     "seed": "npm run migrate && node --experimental-strip-types --no-warnings src/seed.ts",
     "demo": "npm run migrate && node --experimental-strip-types --no-warnings src/demo.ts",
