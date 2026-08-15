@@ -124,13 +124,35 @@ once: the exam pair sitting quietly in R1 as a pair, and L007/L008 flagged
 ```
 prisma/schema.prisma            models; comments explain what is NOT enforced here
 prisma/migrations/0001_init/    hand-edited: CHECK constraints + partial unique indexes
-src/rules.ts                    every rule that compares rows; pure, no database
-src/routes.ts                   the five endpoints; every write inside one transaction
+
+src/rules.ts                    the centre's rules; pure functions, no database
+src/lib/                        plumbing only
+  http.ts                         Router base class, Result, JSON body reading
+  errors.ts                       BadRequest / NotFound / Conflict
+  time.ts                         wall clock <-> instant, in one timezone
+  prisma.ts                       the client, and the pinned "now"
+src/routes/index.ts             AppRouter: the only place that lists the API
+src/routes/booking/             booking.route.ts | .service.ts | .utils.ts
+src/routes/schedule/            schedule.route.ts | .service.ts | .utils.ts
+
 src/seed.ts                     CSV -> database, then the audit above
-src/server.ts                   node:http, no framework
+src/server.ts                   node:http; bytes in, bytes out
 src/demo.ts                     `npm run demo`: the whole story over real HTTP
 test/rules.test.ts              one test per rule, built from rows that really occur
 ```
+
+Four layers, and each one is allowed to know less than the one above it:
+
+- **`routes/*.route.ts`** translate HTTP and nothing else — read a param, call a service, pick a
+  status code.
+- **`routes/*.service.ts`** are what the front desk can *do*. They own the rules and the transaction,
+  and they throw `ConflictError` rather than returning `409`, so the same object would work behind a
+  CLI or a nightly job.
+- **`routes/*.utils.ts`** parse input and shape output for one resource.
+- **`rules.ts`** is the centre's policy, importable by anything, dependent on nothing.
+
+`GET /nope` answers with every route the API serves — which is also the quickest way to see that
+`PUT /bookings/:id` is missing on purpose.
 
 Runtime dependencies: Prisma. That is it — the HTTP layer is `node:http` and the tests are
 `node:test`, because five routes and fifteen assertions do not need anything else.
