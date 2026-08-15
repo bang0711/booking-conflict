@@ -1,8 +1,3 @@
-// The two read views: a day, and what moved.
-//
-// Read-only by construction — this service has no method that writes, so a day
-// view can never quietly repair the data it is describing.
-
 import type { Db, Clock } from '../../lib/prisma.ts';
 import { BadRequestError } from '../../lib/errors.ts';
 import { isIsoDate } from '../../lib/time.ts';
@@ -32,10 +27,6 @@ export class ScheduleService {
     };
   }
 
-  /**
-   * Everything that changed since a given instant — the answer to the tutor's
-   * "I get a message, then a correction, and I do not know which one is real".
-   */
   async changes(since: string) {
     const at = new Date(since);
     if (Number.isNaN(at.getTime())) throw new BadRequestError('since must be an ISO timestamp');
@@ -45,7 +36,6 @@ export class ScheduleService {
       orderBy: [{ createdAt: 'asc' }],
     });
 
-    // A row is a replacement if some older row points at it.
     const replaced = await this.db.booking.findMany({ where: { supersededById: { not: null } } });
     const replacementIds = new Set(replaced.map((b) => b.supersededById!));
 
@@ -60,7 +50,6 @@ export class ScheduleService {
     };
   }
 
-  /** Default window for /changes: the day before the pinned clock. */
   defaultSince(): string {
     return new Date(this.now().getTime() - 86_400_000).toISOString();
   }

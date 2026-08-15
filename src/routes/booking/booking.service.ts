@@ -1,18 +1,10 @@
-// Everything the front desk can *do* to a booking.
-//
-// The service owns the rules and the transaction; it throws ConflictError rather
-// than returning a status code, so the same object would work behind a CLI or a
-// nightly job. Every write checks and inserts inside one transaction, so
-// check-then-insert cannot interleave with a second request.
-
 import type { Db, Tx, Clock } from '../../lib/prisma.ts';
 import { ConflictError, NotFoundError, BadRequestError } from '../../lib/errors.ts';
 import { checkBooking, cancellationOutcome, isAfterCutOff, type BookingLike } from '../../rules.ts';
 import { parseBookingInput, mergeForMove, formatId, appendReason, type BookingInput } from './booking.utils.ts';
 
 export class BookingService {
-  // Explicit fields rather than constructor parameter properties: Node runs this
-  // TypeScript by stripping types, and a parameter property is not a type.
+
   private readonly db: Db;
   private readonly now: Clock;
 
@@ -21,7 +13,6 @@ export class BookingService {
     this.now = now;
   }
 
-  /** Creates a booking, or refuses with every rule it would break. */
   async create(body: Record<string, unknown>) {
     const input = parseBookingInput(body);
 
@@ -33,10 +24,6 @@ export class BookingService {
     });
   }
 
-  /**
-   * Cancelling frees the room and the slot; the 4-hour window decides who pays.
-   * The row keeps everything it had — this is a state change, not an erasure.
-   */
   async cancel(id: string, reason: string) {
     return this.db.$transaction(async (tx) => {
       const booking = await this.find(tx, id);
@@ -61,11 +48,6 @@ export class BookingService {
     });
   }
 
-  /**
-   * Moving writes a new row and points the old one at it. Nothing is edited in
-   * place, so the message the tutor already got stays readable next to the
-   * correction that replaced it.
-   */
   async move(id: string, body: Record<string, unknown>) {
     return this.db.$transaction(async (tx) => {
       const original = await this.find(tx, id);
@@ -75,7 +57,6 @@ export class BookingService {
       const input = parseBookingInput(mergeForMove(body, original));
       await this.assertTutorAndRoomExist(tx, input);
 
-      // A lesson never conflicts with the version of itself it replaces.
       const replacement = await this.insert(tx, input, [original.id]);
       await tx.booking.update({ where: { id }, data: { supersededById: replacement.id } });
 
@@ -91,7 +72,6 @@ export class BookingService {
     });
   }
 
-  /** Check against the day's other lessons, then write. The only place rows are created. */
   private async insert(tx: Tx, input: BookingInput, ignoreIds: string[] = []) {
     const [sameDay, total] = await Promise.all([
       tx.booking.findMany({ where: { date: input.date } }),
@@ -112,11 +92,6 @@ export class BookingService {
     return booking;
   }
 
-  /**
-   * Both lookups are issued together, then judged in a fixed order: throwing from
-   * inside Promise.all would report whichever query happened to fail first, so a
-   * request with a bad tutor *and* a bad room would blame a different one each run.
-   */
   private async assertTutorAndRoomExist(tx: Tx, input: Pick<BookingInput, 'tutorId' | 'roomId'>) {
     const [tutor, room] = await Promise.all([
       tx.tutor.findUnique({ where: { id: input.tutorId } }),

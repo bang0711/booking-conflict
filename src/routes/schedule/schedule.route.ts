@@ -1,5 +1,3 @@
-// /schedule and /changes — the two things somebody reads rather than writes.
-
 import { Router } from 'express';
 import type { ScheduleService } from './schedule.service.ts';
 

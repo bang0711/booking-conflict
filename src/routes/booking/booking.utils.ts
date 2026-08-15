@@ -1,6 +1,3 @@
-// Turning untrusted JSON into a booking, and a booking row back into JSON.
-// Nothing in here touches the database or decides a rule.
-
 import { BadRequestError } from '../../lib/errors.ts';
 import { isIsoDate, minutesToHHMM, parseHHMM } from '../../lib/time.ts';
 import { endMin, type BookingLike } from '../../rules.ts';
@@ -21,7 +18,6 @@ const required = (value: unknown, field: string): string => {
   return value.trim();
 };
 
-/** Strict on the way in: a booking that parses is one the rules can be trusted to judge. */
 export function parseBookingInput(body: Record<string, unknown>): BookingInput {
   const date = required(body.date, 'date');
   if (!isIsoDate(date)) throw new BadRequestError('date must be YYYY-MM-DD');
@@ -48,10 +44,6 @@ export function parseBookingInput(body: Record<string, unknown>): BookingInput {
   };
 }
 
-/**
- * A move sends only what changes; everything else is inherited from the row being
- * replaced, so a caller cannot blank a field by omitting it.
- */
 export function mergeForMove(body: Record<string, unknown>, current: BookingRow): Record<string, unknown> {
   return {
     date: body.date ?? current.date,
@@ -67,7 +59,6 @@ export function mergeForMove(body: Record<string, unknown>, current: BookingRow)
 
 export type BookingRow = BookingLike & { note: string };
 
-/** The shape the front desk sees: times as clock times, ids as ids. */
 export function toView(b: BookingRow) {
   return {
     id: b.id,
@@ -85,9 +76,7 @@ export function toView(b: BookingRow) {
   };
 }
 
-/** Ids stay readable (B0001) rather than uuids: Mai reads them aloud on the phone. */
 export const formatId = (sequence: number): string => `B${String(sequence).padStart(4, '0')}`;
 
-/** A cancellation reason is appended, never written over the original note. */
 export const appendReason = (note: string, reason: string): string =>
   reason ? `${note} | cancelled: ${reason}`.replace(/^ \| /, '') : note;

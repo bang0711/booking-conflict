@@ -1,23 +1,14 @@
-// Every rule that needs to look at more than one row.
-//
-// These are pure functions over a list of bookings, deliberately: the same code
-// checks a write on the way in (routes/booking/booking.service.ts) and audits the
-// spreadsheet export on the way in from the CSV (seed.ts). If the audit and the
-// API could drift, the audit would stop being evidence.
-//
-// Nothing here imports Prisma or the HTTP layer, which is why it stays testable.
-
 import { startInstant, weekdayOf, localParts, addDays } from './lib/time.ts';
 
-export const TUTOR_DAILY_LIMIT = 6; // brief: "no tutor may be given more than 6 bookings in a single day"
-const FREE_CANCELLATION_HOURS = 4; // brief: free up to 4 hours before the start
-const CUT_OFF_MIN = 16 * 60; // brief: tomorrow's schedule is final at 16:00 today
-const CLOSED_WEEKDAY = 1; // Monday. The centre teaches Tuesday to Sunday.
-const MAX_PAIR_SIZE = 2; // an exam pair is two students, not a class
+export const TUTOR_DAILY_LIMIT = 6;
+const FREE_CANCELLATION_HOURS = 4;
+const CUT_OFF_MIN = 16 * 60;
+const CLOSED_WEEKDAY = 1;
+const MAX_PAIR_SIZE = 2;
 
 export type BookingLike = {
   id: string;
-  date: string; // YYYY-MM-DD, local
+  date: string;
   startMin: number;
   durationMin: number;
   student: string;
@@ -41,34 +32,22 @@ export type Violation = {
   conflictingIds: string[];
 };
 
-/** A cancelled lesson frees the room and the slot. A no-show frees neither. */
 export function holdsSlot(b: BookingLike): boolean {
   return b.status !== 'cancelled' && !b.supersededById;
 }
 
 export const endMin = (b: BookingLike): number => b.startMin + b.durationMin;
 
-/** Half-open intervals: a 10:00-11:00 lesson does not clash with an 11:00 start. */
 export function overlaps(a: BookingLike, b: BookingLike): boolean {
   return a.date === b.date && a.startMin < endMin(b) && b.startMin < endMin(a);
 }
 
 const isClosedDay = (date: string): boolean => weekdayOf(date) === CLOSED_WEEKDAY;
 
-/**
- * Two lessons may share a tutor and a room only when they are the same exam pair.
- * The receptionist does this most weeks and the centre is paid for it; the owner's
- * "never again" is about the *accidental* double booking. DECISIONS.md Q1.
- */
 function isSamePair(a: BookingLike, b: BookingLike): boolean {
   return !!a.pairId && a.pairId === b.pairId;
 }
 
-/**
- * Check one booking against the ones already on the books.
- * `existing` should exclude the booking itself (and, when moving, the row being
- * superseded — a lesson never conflicts with the version of itself it replaces).
- */
 export function checkBooking(candidate: BookingLike, existing: BookingLike[]): Violation[] {
   const found: Violation[] = [];
   const live = existing.filter(holdsSlot);
@@ -105,8 +84,6 @@ export function checkBooking(candidate: BookingLike, existing: BookingLike[]): V
       });
     }
 
-    // A student is never in two places at once, pair or no pair — the pair is two
-    // *different* students sharing a tutor.
     const studentClash = clashing.filter((b) => b.student === candidate.student);
     if (studentClash.length) {
       found.push({
@@ -143,23 +120,14 @@ export function checkBooking(candidate: BookingLike, existing: BookingLike[]): V
   return found;
 }
 
-/** Audit a whole set of rows against each other. Used on the spreadsheet import. */
 export function auditAll(bookings: BookingLike[]): Violation[] {
   const found: Violation[] = [];
   for (let i = 0; i < bookings.length; i++) {
-    // Check each row against the rows before it, so a clashing pair is reported
-    // once rather than twice.
     found.push(...checkBooking(bookings[i]!, bookings.slice(0, i)));
   }
   return found;
 }
 
-/**
- * A family may cancel free of charge up to 4 hours before the lesson starts.
- * Inside that window the lesson is charged in full and the tutor is still paid.
- * Whether a *tutor's* cancellation should charge the family is an open question
- * for the owner — see DECISIONS.md Q3 — so this is deliberately blind to reason.
- */
 export function cancellationOutcome(date: string, startMin: number, now: Date) {
   const hoursNotice = (startInstant(date, startMin).getTime() - now.getTime()) / 3_600_000;
   const late = hoursNotice < FREE_CANCELLATION_HOURS;
@@ -171,7 +139,6 @@ export function cancellationOutcome(date: string, startMin: number, now: Date) {
   };
 }
 
-/** True if this change lands after the tutor was already told what tomorrow looks like. */
 export function isAfterCutOff(bookingDate: string, now: Date): boolean {
   const { date: today, minutes } = localParts(now);
   if (bookingDate <= today) return true; // today or earlier: the tutor is already standing there

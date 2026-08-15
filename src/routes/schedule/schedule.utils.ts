@@ -1,5 +1,3 @@
-// Shaping a day for someone who has to read it, not query it.
-
 import { checkBooking, holdsSlot, type BookingLike } from '../../rules.ts';
 import { toView, type BookingRow } from '../booking/booking.utils.ts';
 
@@ -9,12 +7,6 @@ type TutorDay = {
   bookings: (ReturnType<typeof toView> & { flags: string[] })[];
 };
 
-/**
- * The owner's "see today": one block per tutor, in time order, with any rule the
- * lesson breaks attached to it. Existing rows are shown and flagged, never hidden —
- * the week the centre actually ran contains clashes, and pretending otherwise is
- * how the spreadsheet got here.
- */
 export function groupByTutor(rows: BookingRow[]): TutorDay[] {
   const live = rows.filter(holdsSlot);
   const byTutor = new Map<string, TutorDay['bookings']>();

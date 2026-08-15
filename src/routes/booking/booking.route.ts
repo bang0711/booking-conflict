@@ -1,11 +1,3 @@
-// /bookings — the three things the front desk actually does.
-//
-// Deliberately no PUT /bookings/:id: a general update would let a caller change a
-// lesson silently, which is the exact failure the tutor describes. See DECISIONS.md.
-//
-// Handlers only translate. Anything that could be refused is refused by the
-// service, which throws; src/lib/http.ts turns that into a status code.
-
 import { Router } from 'express';
 import type { BookingService } from './booking.service.ts';
 import { toView } from './booking.utils.ts';

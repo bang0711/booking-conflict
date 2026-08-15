@@ -1,26 +1,14 @@
-// Loads the front-desk export verbatim, then audits it.
-//
-// Load first, judge second. The rows are what the centre actually ran that week;
-// a loader that rejected them would be telling the client their history is wrong.
-// Imported rows carry source = 'import' so the database's slot constraints do not
-// fight the past — everything created through the API is checked properly.
-
 import { readFileSync } from 'node:fs';
 import { prisma, now } from './lib/prisma.ts';
 import { parseHHMM, minutesToHHMM } from './lib/time.ts';
 import { auditAll, cancellationOutcome, endMin, type BookingLike } from './rules.ts';
 
-const ROOM_COUNT = 6; // the brief says six rooms; the export only ever uses three
+const ROOM_COUNT = 6;
 
-// The spreadsheet does not record when a row was written, only when it was
-// cancelled. Invented signal, flagged in DECISIONS.md: imported rows are stamped
-// just before the seed week opens, so /changes shows what moved *since* the
-// import rather than replaying the whole spreadsheet as if it were news.
 const IMPORTED_AT = new Date('2026-03-02T18:00:00+07:00');
 
 type Row = Record<string, string>;
 
-/** Minimal CSV reader: no quoted fields in this export, and extra commas fold into the last column. */
 function readCsv(path: string): Row[] {
   const [header, ...lines] = readFileSync(path, 'utf8').trim().split(/\r?\n/);
   const cols = header!.split(',');
@@ -32,12 +20,6 @@ function readCsv(path: string): Row[] {
   });
 }
 
-/**
- * The receptionist's exam pairs arrive as two rows with the same tutor, room and
- * slot and a "half price" note. Nothing in the export marks them as intentional,
- * so this is the one place the import interprets rather than copies — it is called
- * out in DECISIONS.md rather than buried.
- */
 function pairKey(r: Row): string | null {
   if (!/exam pair/i.test(r.note ?? '')) return null;
   return `PAIR-${r.date}-${r.start_time}-${r.tutor_id}-${r.room}`;
@@ -47,8 +29,6 @@ export async function seed({ audit = true }: { audit?: boolean } = {}) {
   const tutors = readCsv('tutors.csv');
   const lessons = readCsv('lessons_export.csv');
 
-  // Idempotent: re-seeding clears this tool's own tables rather than dropping the
-  // database, so `npm run seed` is safe to run twice without a scary CLI flag.
   await prisma.booking.deleteMany();
   await prisma.room.deleteMany();
   await prisma.tutor.deleteMany();
@@ -123,7 +103,6 @@ function report(rows: (BookingLike & { note: string; cancelledAt: Date | null })
   console.log('');
 }
 
-// Only when run directly — src/demo.ts imports seed() and drives it itself.
 if (process.argv[1]?.endsWith('seed.ts')) {
   seed()
     .catch((err) => {

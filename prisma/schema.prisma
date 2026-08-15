@@ -1,13 +1,3 @@
-// Bright Path — scheduling schema.
-//
-// Only rules that are true of a single row live here. Rules that compare rows
-// (does this lesson overlap another? has this tutor hit six today?) cannot be
-// expressed in SQLite and live in src/rules.ts instead. See DECISIONS.md.
-//
-// CHECK constraints and the partial unique indexes are hand-written in
-// prisma/migrations/0001_init/migration.sql — Prisma's schema language has no
-// syntax for either, but they survive `prisma migrate deploy` unchanged.
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -33,9 +23,6 @@ model Room {
 model Booking {
   id String @id
 
-  // Local date (YYYY-MM-DD) and minutes-from-midnight, both Asia/Ho_Chi_Minh.
-  // Storing the wall clock the centre works in, not an instant: the receptionist
-  // books "Friday 14:00", and that must not drift if the server moves.
   date        String
   startMin    Int    @map("start_min")
   durationMin Int    @map("duration_min")
@@ -44,27 +31,16 @@ model Booking {
   tutorId String @map("tutor_id")
   roomId  String @map("room_id")
 
-  // booked | cancelled | no_show. String, not enum: SQLite has no enums, and a
-  // CHECK constraint in the migration does the same job without a Prisma-only
-  // fiction.
   status String @default("booked")
 
-  // Set if and only if status = 'cancelled' (CHECK constraint enforces the iff).
   cancelledAt DateTime? @map("cancelled_at")
 
-  // A booking is never edited in place. A change writes a new row and points the
-  // old one at it, so "what the tutor was told" stays readable after the fact.
   supersededById String?  @unique @map("superseded_by")
   supersededBy   Booking? @relation("Supersedes", fields: [supersededById], references: [id])
   supersedes     Booking? @relation("Supersedes")
 
-  // Set on the receptionist's deliberate exam-season doubles: two students, one
-  // tutor, one room, one slot, half price. Two rows sharing a pairId are allowed
-  // to overlap; anything else is a conflict. See DECISIONS.md Q1.
   pairId String? @map("pair_id")
 
-  // 'import' = came from the spreadsheet export, loaded verbatim.
-  // 'api'    = created through this tool, and therefore rule-checked.
   source String @default("api")
 
   note      String   @default("")
@@ -73,9 +49,6 @@ model Booking {
   tutor Tutor @relation(fields: [tutorId], references: [id])
   room  Room  @relation(fields: [roomId], references: [id])
 
-  // Only the access path the code actually uses: every rule check and both read
-  // views load one day and compare in memory, so nothing ever queries by tutor or
-  // room. Indexes for those existed and were dropped in 0002 — see that migration.
   @@index([date])
   @@map("bookings")
 }

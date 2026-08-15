@@ -1,8 +1,3 @@
-// `npm run demo` — the whole story in one command, so nobody has to type curl.
-//
-// Seeds the export, starts the real server on a spare port, and walks the six
-// things the front desk actually does. Every line printed is a live HTTP response.
-
 import { seed } from './seed.ts';
 import app from './app.ts';
 import { prisma, now } from './lib/prisma.ts';
@@ -26,7 +21,6 @@ const rule = (title: string) => {
   console.log('-'.repeat(78));
 };
 
-/** Prints the outcome next to what the brief expects, so a wrong answer is obvious. */
 async function step(label: string, expect: string, c: Call, show: (r: any) => string) {
   const { status, json } = await call(c);
   console.log(`${label}\n  expected: ${expect}\n  got:      ${status}  ${show(json)}`);

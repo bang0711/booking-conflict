@@ -1,7 +1,3 @@
-// One test per rule, each built from a row that really appears in the export.
-// Pure functions, no database: the rules are the thing worth testing, and they
-// stay testable because they never touch Prisma.
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -64,7 +60,7 @@ test('an exam pair may share tutor, room and slot; a third student may not', () 
 
 test('an exam pair still cannot put the same student in twice', () => {
   const first = b({ id: 'P1', pairId: 'PAIR-1' });
-  const same = b({ id: 'P2', pairId: 'PAIR-1' }); // same student name
+  const same = b({ id: 'P2', pairId: 'PAIR-1' });
   assert.deepEqual(rules(checkBooking(same, [first])), ['student_double_booked']);
 });
 
@@ -80,7 +76,6 @@ test(`a tutor stops at ${TUTOR_DAILY_LIMIT} bookings a day (T1 really had 7 on 2
   const seventh = b({ id: 'L027', startMin: 1230, roomId: 'R6', student: 'Bui An Nhien' });
   assert.ok(rules(checkBooking(seventh, existing)).includes('tutor_daily_limit'));
 
-  // Six is fine.
   assert.deepEqual(checkBooking(existing[5]!, existing.slice(0, 5)), []);
 });
 
