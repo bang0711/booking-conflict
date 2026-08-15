@@ -54,9 +54,9 @@ model Booking {
 
   // A booking is never edited in place. A change writes a new row and points the
   // old one at it, so "what the tutor was told" stays readable after the fact.
-  supersededById String?   @unique @map("superseded_by")
-  supersededBy   Booking?  @relation("Supersedes", fields: [supersededById], references: [id])
-  supersedes     Booking?  @relation("Supersedes")
+  supersededById String?  @unique @map("superseded_by")
+  supersededBy   Booking? @relation("Supersedes", fields: [supersededById], references: [id])
+  supersedes     Booking? @relation("Supersedes")
 
   // Set on the receptionist's deliberate exam-season doubles: two students, one
   // tutor, one room, one slot, half price. Two rows sharing a pairId are allowed

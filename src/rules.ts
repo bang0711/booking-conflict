@@ -10,10 +10,10 @@
 import { startInstant, weekdayOf, localParts, addDays } from './lib/time.ts';
 
 export const TUTOR_DAILY_LIMIT = 6; // brief: "no tutor may be given more than 6 bookings in a single day"
-export const FREE_CANCELLATION_HOURS = 4; // brief: free up to 4 hours before the start
-export const CUT_OFF_MIN = 16 * 60; // brief: tomorrow's schedule is final at 16:00 today
-export const CLOSED_WEEKDAY = 1; // Monday. The centre teaches Tuesday to Sunday.
-export const MAX_PAIR_SIZE = 2; // an exam pair is two students, not a class
+const FREE_CANCELLATION_HOURS = 4; // brief: free up to 4 hours before the start
+const CUT_OFF_MIN = 16 * 60; // brief: tomorrow's schedule is final at 16:00 today
+const CLOSED_WEEKDAY = 1; // Monday. The centre teaches Tuesday to Sunday.
+const MAX_PAIR_SIZE = 2; // an exam pair is two students, not a class
 
 export type BookingLike = {
   id: string;
@@ -28,16 +28,14 @@ export type BookingLike = {
   pairId?: string | null;
 };
 
-export type RuleName =
-  | 'centre_closed'
-  | 'tutor_double_booked'
-  | 'room_double_booked'
-  | 'student_double_booked'
-  | 'tutor_daily_limit'
-  | 'pair_too_large';
-
 export type Violation = {
-  rule: RuleName;
+  rule:
+    | 'centre_closed'
+    | 'tutor_double_booked'
+    | 'room_double_booked'
+    | 'student_double_booked'
+    | 'tutor_daily_limit'
+    | 'pair_too_large';
   message: string;
   bookingId: string;
   conflictingIds: string[];
@@ -55,7 +53,7 @@ export function overlaps(a: BookingLike, b: BookingLike): boolean {
   return a.date === b.date && a.startMin < endMin(b) && b.startMin < endMin(a);
 }
 
-export const isClosedDay = (date: string): boolean => weekdayOf(date) === CLOSED_WEEKDAY;
+const isClosedDay = (date: string): boolean => weekdayOf(date) === CLOSED_WEEKDAY;
 
 /**
  * Two lessons may share a tutor and a room only when they are the same exam pair.
@@ -156,20 +154,13 @@ export function auditAll(bookings: BookingLike[]): Violation[] {
   return found;
 }
 
-export type CancellationOutcome = {
-  late: boolean;
-  charge: 'full' | 'none';
-  tutorPaid: boolean;
-  hoursNotice: number;
-};
-
 /**
  * A family may cancel free of charge up to 4 hours before the lesson starts.
  * Inside that window the lesson is charged in full and the tutor is still paid.
  * Whether a *tutor's* cancellation should charge the family is an open question
  * for the owner — see DECISIONS.md Q3 — so this is deliberately blind to reason.
  */
-export function cancellationOutcome(date: string, startMin: number, now: Date): CancellationOutcome {
+export function cancellationOutcome(date: string, startMin: number, now: Date) {
   const hoursNotice = (startInstant(date, startMin).getTime() - now.getTime()) / 3_600_000;
   const late = hoursNotice < FREE_CANCELLATION_HOURS;
   return {

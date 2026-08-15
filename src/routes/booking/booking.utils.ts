@@ -65,12 +65,7 @@ export function mergeForMove(body: Record<string, unknown>, current: BookingRow)
   };
 }
 
-export type BookingRow = BookingLike & {
-  cancelledAt: Date | null;
-  note: string;
-  source?: string;
-  createdAt?: Date;
-};
+export type BookingRow = BookingLike & { note: string };
 
 /** The shape the front desk sees: times as clock times, ids as ids. */
 export function toView(b: BookingRow) {

@@ -4,7 +4,7 @@
 // and minutes-from-midnight. These functions are the only place that turns that
 // into an instant.
 
-export const TIMEZONE_OFFSET_HOURS = 7; // Asia/Ho_Chi_Minh, no DST
+const TIMEZONE_OFFSET_HOURS = 7; // Asia/Ho_Chi_Minh, no DST
 
 export const minutesToHHMM = (min: number): string =>
   `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;

@@ -11,7 +11,7 @@ export type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
  * gets this, not the wall clock, so the demo says the same thing next year.
  * Friday 2026-03-06 09:00 local: a teaching day, and the day tutor T1 is over the limit.
  */
-export const PINNED_NOW = new Date(process.env.PINNED_NOW ?? '2026-03-06T09:00:00+07:00');
+const PINNED_NOW = new Date(process.env.PINNED_NOW ?? '2026-03-06T09:00:00+07:00');
 
 export type Clock = () => Date;
 

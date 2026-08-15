@@ -3,7 +3,7 @@
 import { checkBooking, holdsSlot, type BookingLike } from '../../rules.ts';
 import { toView, type BookingRow } from '../booking/booking.utils.ts';
 
-export type TutorDay = {
+type TutorDay = {
   tutor_id: string;
   count: number;
   bookings: (ReturnType<typeof toView> & { flags: string[] })[];
@@ -30,9 +30,7 @@ export function groupByTutor(rows: BookingRow[]): TutorDay[] {
     .map(([tutor_id, bookings]) => ({ tutor_id, count: bookings.length, bookings }));
 }
 
-export type ChangeKind = 'created' | 'moved' | 'cancelled';
-
-export function classify(booking: BookingRow, replacementIds: Set<string>): ChangeKind {
+export function classify(booking: BookingRow, replacementIds: Set<string>): 'created' | 'moved' | 'cancelled' {
   if (booking.status === 'cancelled') return 'cancelled';
   return replacementIds.has(booking.id) ? 'moved' : 'created';
 }

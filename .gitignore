@@ -8,3 +8,6 @@ prisma/dev.db-journal
 
 # The client's own brief. Not mine to republish.
 *.pdf
+
+# Editor config the Prisma extension writes for itself.
+.vscode/
