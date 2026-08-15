@@ -5,7 +5,7 @@
 
 import { seed } from './seed.ts';
 import { createApp } from './server.ts';
-import { prisma, now } from './db.ts';
+import { prisma, now } from './lib/prisma.ts';
 
 const PORT = 3301;
 const base = `http://localhost:${PORT}`;

@@ -10,10 +10,10 @@ import {
   cancellationOutcome,
   isAfterCutOff,
   overlaps,
-  parseHHMM,
   TUTOR_DAILY_LIMIT,
   type BookingLike,
 } from '../src/rules.ts';
+import { parseHHMM } from '../src/lib/time.ts';
 
 const b = (over: Partial<BookingLike> & { id: string }): BookingLike => ({
   date: '2026-03-06',

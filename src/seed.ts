@@ -6,15 +6,9 @@
 // fight the past — everything created through the API is checked properly.
 
 import { readFileSync } from 'node:fs';
-import { prisma, now } from './db.ts';
-import {
-  auditAll,
-  parseHHMM,
-  minutesToHHMM,
-  cancellationOutcome,
-  endMin,
-  type BookingLike,
-} from './rules.ts';
+import { prisma, now } from './lib/prisma.ts';
+import { parseHHMM, minutesToHHMM } from './lib/time.ts';
+import { auditAll, cancellationOutcome, endMin, type BookingLike } from './rules.ts';
 
 const ROOM_COUNT = 6; // the brief says six rooms; the export only ever uses three
 

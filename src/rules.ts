@@ -1,9 +1,13 @@
 // Every rule that needs to look at more than one row.
 //
 // These are pure functions over a list of bookings, deliberately: the same code
-// checks a write on the way in (src/routes.ts) and audits the spreadsheet export
-// on the way in from the CSV (src/seed.ts). If the audit and the API could drift,
-// the audit would stop being evidence.
+// checks a write on the way in (routes/booking/booking.service.ts) and audits the
+// spreadsheet export on the way in from the CSV (seed.ts). If the audit and the
+// API could drift, the audit would stop being evidence.
+//
+// Nothing here imports Prisma or the HTTP layer, which is why it stays testable.
+
+import { startInstant, weekdayOf, localParts, addDays } from './lib/time.ts';
 
 export const TUTOR_DAILY_LIMIT = 6; // brief: "no tutor may be given more than 6 bookings in a single day"
 export const FREE_CANCELLATION_HOURS = 4; // brief: free up to 4 hours before the start
@@ -24,14 +28,16 @@ export type BookingLike = {
   pairId?: string | null;
 };
 
+export type RuleName =
+  | 'centre_closed'
+  | 'tutor_double_booked'
+  | 'room_double_booked'
+  | 'student_double_booked'
+  | 'tutor_daily_limit'
+  | 'pair_too_large';
+
 export type Violation = {
-  rule:
-    | 'centre_closed'
-    | 'tutor_double_booked'
-    | 'room_double_booked'
-    | 'student_double_booked'
-    | 'tutor_daily_limit'
-    | 'pair_too_large';
+  rule: RuleName;
   message: string;
   bookingId: string;
   conflictingIds: string[];
@@ -49,28 +55,7 @@ export function overlaps(a: BookingLike, b: BookingLike): boolean {
   return a.date === b.date && a.startMin < endMin(b) && b.startMin < endMin(a);
 }
 
-/** Weekday of a YYYY-MM-DD local date. Parsed as UTC so the host clock cannot shift it. */
-export function weekdayOf(date: string): number {
-  return new Date(`${date}T00:00:00Z`).getUTCDay();
-}
-
 export const isClosedDay = (date: string): boolean => weekdayOf(date) === CLOSED_WEEKDAY;
-
-/** The instant a lesson starts, in the centre's timezone. */
-export function startInstant(date: string, startMin: number): Date {
-  const h = String(Math.floor(startMin / 60)).padStart(2, '0');
-  const m = String(startMin % 60).padStart(2, '0');
-  return new Date(`${date}T${h}:${m}:00+07:00`);
-}
-
-export const minutesToHHMM = (min: number): string =>
-  `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-
-export function parseHHMM(value: string): number {
-  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
-  if (!m) throw new Error(`start_time must be HH:MM, got ${JSON.stringify(value)}`);
-  return Number(m[1]) * 60 + Number(m[2]);
-}
 
 /**
  * Two lessons may share a tutor and a room only when they are the same exam pair.
@@ -184,11 +169,7 @@ export type CancellationOutcome = {
  * Whether a *tutor's* cancellation should charge the family is an open question
  * for the owner — see DECISIONS.md Q3 — so this is deliberately blind to reason.
  */
-export function cancellationOutcome(
-  date: string,
-  startMin: number,
-  now: Date,
-): CancellationOutcome {
+export function cancellationOutcome(date: string, startMin: number, now: Date): CancellationOutcome {
   const hoursNotice = (startInstant(date, startMin).getTime() - now.getTime()) / 3_600_000;
   const late = hoursNotice < FREE_CANCELLATION_HOURS;
   return {
@@ -201,13 +182,7 @@ export function cancellationOutcome(
 
 /** True if this change lands after the tutor was already told what tomorrow looks like. */
 export function isAfterCutOff(bookingDate: string, now: Date): boolean {
-  const local = new Date(now.getTime() + 7 * 3_600_000); // Asia/Ho_Chi_Minh, no DST
-  const today = local.toISOString().slice(0, 10);
-  const nowMin = local.getUTCHours() * 60 + local.getUTCMinutes();
-  if (bookingDate < today) return true; // today or earlier: the tutor is already standing there
-  if (bookingDate === today) return true;
-  const tomorrow = new Date(`${today}T00:00:00Z`);
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const isTomorrow = bookingDate === tomorrow.toISOString().slice(0, 10);
-  return isTomorrow && nowMin >= CUT_OFF_MIN;
+  const { date: today, minutes } = localParts(now);
+  if (bookingDate <= today) return true; // today or earlier: the tutor is already standing there
+  return bookingDate === addDays(today, 1) && minutes >= CUT_OFF_MIN;
 }
