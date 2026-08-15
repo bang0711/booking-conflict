@@ -1,0 +1,10 @@
+node_modules/
+
+# Generated from the migration + the CSV export; `npm run seed` rebuilds it.
+dev.db
+dev.db-journal
+prisma/dev.db
+prisma/dev.db-journal
+
+# The client's own brief. Not mine to republish.
+*.pdf

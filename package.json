@@ -1,0 +1,25 @@
+{
+  "name": "bright-path-scheduling",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Conflict-safe booking API for Bright Path Learning Centre",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "migrate": "prisma migrate deploy",
+    "seed": "npm run migrate && node --experimental-strip-types --no-warnings src/seed.ts",
+    "start": "node --experimental-strip-types --no-warnings src/server.ts",
+    "test": "node --experimental-strip-types --no-warnings --test test/rules.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "prisma": "^6.19.3",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
+  }
+}
