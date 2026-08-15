@@ -127,11 +127,11 @@ prisma/migrations/0001_init/    hand-edited: CHECK constraints + partial unique 
 
 src/rules.ts                    the centre's rules; pure functions, no database
 src/lib/                        plumbing only
-  http.ts                         BaseRouter, the error middleware, the 404
+  http.ts                         the error middleware and the 404
   errors.ts                       BadRequest / NotFound / Conflict
   time.ts                         wall clock <-> instant, in one timezone
   prisma.ts                       the client, and the pinned "now"
-src/routes/index.ts             AppRouter: the only place that lists the API
+src/routes/index.ts             mounts the resource routers; the only API index
 src/routes/booking/             booking.route.ts | .service.ts | .utils.ts
 src/routes/schedule/            schedule.route.ts | .service.ts | .utils.ts
 
@@ -143,11 +143,12 @@ test/rules.test.ts              one test per rule, built from rows that really o
 
 Four layers, and each one is allowed to know less than the one above it:
 
-- **`routes/*.route.ts`** translate HTTP and nothing else — read a param, call a service, pick a
-  status code.
-- **`routes/*.service.ts`** are what the front desk can *do*. They own the rules and the transaction,
-  and they throw `ConflictError` rather than returning `409`, so the same object would work behind a
-  CLI or a nightly job.
+- **`routes/*.route.ts`** are plain functions returning an Express router. They translate HTTP and
+  nothing else — read a param, call a service, pick a status code.
+- **`routes/*.service.ts`** are classes, because they are the one layer with state and identity:
+  `bookings.create(...)`, `schedule.day(...)`. They own the rules and the transaction, and they throw
+  `ConflictError` rather than returning `409`, so the same object would work behind a CLI or a
+  nightly job.
 - **`routes/*.utils.ts`** parse input and shape output for one resource.
 - **`rules.ts`** is the centre's policy, importable by anything, dependent on nothing.
 

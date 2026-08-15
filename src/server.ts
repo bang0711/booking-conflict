@@ -1,15 +1,15 @@
 // Express. The server's whole job is JSON in, JSON out; what the API *is* lives
 // in src/routes/index.ts.
 
-import express, { type Express } from 'express';
+import express, { type Express, type Router } from 'express';
 import { prisma, now } from './lib/prisma.ts';
 import { errorHandler, notFoundHandler } from './lib/http.ts';
-import { AppRouter } from './routes/index.ts';
+import { createRouter, paths } from './routes/index.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 
 /** Exported so src/demo.ts can drive the real HTTP surface on its own port. */
-export function createApp(router = new AppRouter(prisma, now)): Express {
+export function createApp(router: Router = createRouter(prisma, now)): Express {
   const app = express();
 
   app.use(express.json());
@@ -20,8 +20,8 @@ export function createApp(router = new AppRouter(prisma, now)): Express {
     req.body ??= {};
     next();
   });
-  app.use(router.build());
-  app.use(notFoundHandler(() => router.paths()));
+  app.use(router);
+  app.use(notFoundHandler(paths));
   app.use(errorHandler);
 
   return app;

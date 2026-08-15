@@ -1,33 +1,21 @@
 // /schedule and /changes — the two things somebody reads rather than writes.
 
 import { Router } from 'express';
-import { BaseRouter } from '../../lib/http.ts';
 import type { ScheduleService } from './schedule.service.ts';
 
-export class ScheduleRouter extends BaseRouter {
-  private readonly schedule: ScheduleService;
+export const schedulePaths = ['GET /schedule?date=', 'GET /changes?since='];
 
-  constructor(schedule: ScheduleService) {
-    super();
-    this.schedule = schedule;
-  }
+export function scheduleRoutes(schedule: ScheduleService): Router {
+  const router = Router();
 
-  paths(): string[] {
-    return ['GET /schedule?date=', 'GET /changes?since='];
-  }
+  router.get('/schedule', async (req, res) => {
+    res.json(await schedule.day(String(req.query.date ?? '')));
+  });
 
-  build(): Router {
-    const router = Router();
+  router.get('/changes', async (req, res) => {
+    const since = req.query.since ? String(req.query.since) : schedule.defaultSince();
+    res.json(await schedule.changes(since));
+  });
 
-    router.get('/schedule', async (req, res) => {
-      res.json(await this.schedule.day(String(req.query.date ?? '')));
-    });
-
-    router.get('/changes', async (req, res) => {
-      const since = req.query.since ? String(req.query.since) : this.schedule.defaultSince();
-      res.json(await this.schedule.changes(since));
-    });
-
-    return router;
-  }
+  return router;
 }

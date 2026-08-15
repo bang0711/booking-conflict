@@ -4,17 +4,8 @@
 // so route handlers can be plain async functions and every HttpError a service
 // throws lands in one place.
 
-import type { Router as ExpressRouter, Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import { HttpError } from './errors.ts';
-
-/** A group of endpoints for one resource. */
-export abstract class BaseRouter {
-  /** The Express router this group serves. */
-  abstract build(): ExpressRouter;
-
-  /** The paths it serves, for the 404 body and as the closest thing to docs. */
-  abstract paths(): string[];
-}
 
 /** Turns a thrown HttpError into its status code; anything else is a real 500. */
 export function errorHandler(err: unknown, _req: Request, res: Response, next: NextFunction): void {
@@ -37,11 +28,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, next: N
 
 /** A 404 that tells you what the API does serve. */
 export const notFoundHandler =
-  (paths: () => string[]) =>
+  (routes: string[]) =>
   (req: Request, res: Response): void => {
-    res.status(404).json({
-      error: 'not_found',
-      message: `No route for ${req.method} ${req.path}`,
-      routes: paths(),
-    });
+    res.status(404).json({ error: 'not_found', message: `No route for ${req.method} ${req.path}`, routes });
   };
