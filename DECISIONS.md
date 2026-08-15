@@ -187,6 +187,12 @@ audit call — if they could drift, the audit would stop being evidence.
 The 409 names the conflicting lesson IDs. A refusal that just says "conflict" moves the argument to
 the phone; one that says "L033, 09:00, Le Minh Chau" ends it.
 
+Express, four layers, each allowed to know less than the one above it: `app.ts` is middleware and
+nothing else, `*.route.ts` are plain functions that translate HTTP, `*.service.ts` are classes that
+own the rules and the transaction, and `rules.ts` imports nothing. The services throw
+`ConflictError` rather than returning `409`, so the same `BookingService` would work behind a CLI or
+a nightly job — the HTTP status is chosen in exactly one middleware.
+
 **Endpoint rejected: `PUT /bookings/:id`.** The obvious REST move, and wrong here. A general update
 would let a caller change a lesson's time silently — exactly the failure the tutor describes ("I get
 a message, then a correction, and I do not know which one is real"). `move` and `cancel` are narrow,
@@ -211,9 +217,11 @@ out of application code.
   the first week somebody writes "1/2 price".
 - `/changes` has no pagination and no `until`.
 - Nothing is authenticated. There is one front desk, and I would rather say that than fake a login.
-- The tests cover `rules.ts` thoroughly and the HTTP layer not at all — the routes were verified by
-  hand (transcript in the README). With more time the same fixtures would drive supertest-style
-  route tests, and that is the first thing I would add.
+- The tests assert on `rules.ts` and nothing else. `npm run demo` drives every endpoint over real
+  HTTP and prints the outcome next to what the brief expects, but printing is not asserting — a
+  reviewer catches a regression there, a CI run does not. Turning that script into supertest-style
+  route tests is the first thing I would add, and it is mostly mechanical because the services take
+  their database and clock as constructor arguments.
 - `duration_min IN (60, 90)` is a CHECK constraint, which is honest to today's brief and annoying the
   first time the centre runs a 120-minute mock exam. Deliberate: I would rather it fail loudly than
   quietly accept a duration nobody planned for.
