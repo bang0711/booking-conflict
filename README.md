@@ -11,12 +11,21 @@ The reasoning — what was built, what was left out, and why — is in **[DECISI
 Requires Node 22.6+ (TypeScript runs directly; there is no build step).
 
 ```bash
-npm install
-npm run demo     # <- start here: seeds, starts the server, walks the whole story
-npm test         # 14 rule tests
-npm run seed     # just the import + audit
+npm install      # also runs `prisma generate` (postinstall)
+npm run demo     # <- start here: migrates, seeds, serves, walks the whole story
+npm test         # 14 rule tests; pure functions, no database needed
 npm start        # http://localhost:3000, if you would rather poke it yourself
 ```
+
+Two steps you never have to run by hand:
+
+- **`prisma generate`** runs on `postinstall`, so a fresh clone has a client before anything imports
+  it.
+- **`prisma migrate deploy`** runs at the front of `demo`, `seed` and `start`, so the database is
+  always at the latest migration. There are two: `0001_init` and `0002_drop_unused_indexes`.
+
+Run `npm run demo` (or `npm run seed`) before `npm start` — `start` creates the schema but does not
+fill it, and an empty centre is not much of a demonstration.
 
 `npm run demo` is the fastest way to see whether this works. It seeds the export,
 starts the real server, and makes live HTTP calls for every rule — printing what the
@@ -37,8 +46,8 @@ Move L022, which is today — the tutor already has their day
 the daily limit. Nothing reads the real clock. Override with `PINNED_NOW=...` if you want to stand
 somewhere else in the week.
 
-Data lives in `dev.db` (SQLite, via Prisma). `npm run seed` is idempotent — run it whenever you want
-the week back the way it started.
+Data lives in `dev.db` (SQLite, via Prisma), which is not committed — the migrations and the two CSVs
+rebuild it. `npm run seed` is idempotent: run it whenever you want the week back the way it started.
 
 ## What the seed prints
 
