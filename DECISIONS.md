@@ -200,13 +200,6 @@ The 409 names the conflicting lesson IDs. A refusal that just says "conflict"
 moves the argument to the phone; one that says "L033, 09:00, Le Minh Chau" ends
 it.
 
-Express, four layers, each allowed to know less than the one above it: `app.ts`
-is middleware and nothing else, `*.route.ts` are plain functions that translate
-HTTP, `*.service.ts` are classes that own the rules and the transaction, and
-`rules.ts` imports nothing. The services throw `ConflictError` rather than
-returning `409`, so the same `BookingService` would work behind a CLI or a
-nightly job — the HTTP status is chosen in exactly one middleware.
-
 **Endpoint rejected: `PUT /bookings/:id`.** The obvious REST move, and wrong
 here. A general update would let a caller change a lesson's time silently —
 exactly the failure the tutor describes ("I get a message, then a correction,
