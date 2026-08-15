@@ -11,3 +11,4 @@ prisma/dev.db-journal
 
 # Editor config the Prisma extension writes for itself.
 .vscode/
+.claude
