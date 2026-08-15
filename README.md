@@ -1,0 +1,127 @@
+# Bright Path — conflict-safe booking
+
+A small API for the Bright Path Learning Centre front desk. It refuses bookings that break the
+centre's rules, shows a day at a glance, and keeps a readable trail when something moves after the
+tutor was already told.
+
+The reasoning — what was built, what was left out, and why — is in **[DECISIONS.md](DECISIONS.md)**.
+
+## Running it
+
+Requires Node 22.6+ (TypeScript runs directly; there is no build step).
+
+```bash
+npm install
+npm run seed     # applies the migration, loads the export, prints the audit below
+npm test         # 14 rule tests
+npm start        # http://localhost:3000
+```
+
+**Pinned "today": `2026-03-06T09:00:00+07:00`** — Friday of the seed week, the day tutor T1 is over
+the daily limit. Nothing reads the real clock. Override with `PINNED_NOW=...` if you want to stand
+somewhere else in the week.
+
+Data lives in `dev.db` (SQLite, via Prisma). `npm run seed` is idempotent — run it whenever you want
+the week back the way it started.
+
+## What the seed prints
+
+`npm run seed` loads the export verbatim and then audits it. Six things in one week:
+
+```
+[student_double_booked] Le Minh Chau is already booked at that time.
+    L008 2026-03-04 09:00-10:00 Le Minh Chau / T2 / R2
+    clashes with L007 2026-03-04 09:00-10:00 Le Minh Chau / T3 / R3
+[tutor_daily_limit] Tutor T1 would have 7 bookings on 2026-03-06; the limit is 6.
+    L027 2026-03-06 20:30-21:30 Bui An Nhien / T1 / R1
+    clashes with L018 ... L026 (six more)
+[centre_closed] The centre is closed on Mondays; 2026-03-09 is a Monday.
+    L032 2026-03-09 10:00-11:00 Vu Ha My / T3 / R3
+[tutor_double_booked] Tutor T1 is already teaching at that time.
+    L034 2026-03-10 09:00-10:00 Tran Bao Long / T1 / R2
+    clashes with L033 2026-03-10 09:00-10:00 Le Minh Chau / T1 / R1
+
+[allowed] 2 rows are exam pairs (deliberate doubles, half price): L009, L010
+
+[in time] L005 ... 5.75h notice, charge none, tutor paid: false. "family cancelled"
+[no_show] L015 ... frees neither the room nor the slot.
+[late]    L017 ... 1.33h notice, charge full, tutor paid: true. "tutor sick"
+```
+
+That last one is the interesting row: a lesson cancelled inside the 4-hour window, so the rule
+charges the family in full — but the note says the *tutor* was sick. The code computes the timing and
+stays silent on the reason, because that is a question for the owner, not a decision for me
+(DECISIONS.md Q3).
+
+## The API
+
+```bash
+curl localhost:3000/health
+
+# Refused: T1 is already teaching at 09:00 on the 10th
+curl -X POST localhost:3000/bookings -H 'content-type: application/json' \
+  -d '{"date":"2026-03-10","start_time":"09:00","duration_min":60,
+       "student":"New Student","tutor_id":"T1","room_id":"R4"}'
+# 409
+# {"rule":"tutor_double_booked","message":"Tutor T1 is already teaching at that time.",
+#  "conflictingIds":["L033","L034"]}
+
+# Refused: Monday
+curl -X POST localhost:3000/bookings -H 'content-type: application/json' \
+  -d '{"date":"2026-03-09","start_time":"10:00","duration_min":60,
+       "student":"New Student","tutor_id":"T2","room_id":"R5"}'
+# 409 centre_closed
+
+# Refused: T1 already has six that day
+curl -X POST localhost:3000/bookings -H 'content-type: application/json' \
+  -d '{"date":"2026-03-06","start_time":"22:00","duration_min":60,
+       "student":"New Student","tutor_id":"T1","room_id":"R5"}'
+# 409 tutor_daily_limit
+
+# Allowed: an exam pair is two students, one tutor, one room, one slot — and only two
+curl -X POST localhost:3000/bookings -H 'content-type: application/json' \
+  -d '{"date":"2026-03-07","start_time":"16:00","duration_min":60,
+       "student":"Pair One","tutor_id":"T2","room_id":"R5","pair_id":"EXAM-A"}'   # 201
+# same again with "Pair Two"                                                      # 201
+# a third student on the same pair_id                                             # 409 pair_too_large
+
+# Cancelling: the 4-hour window decides who pays
+curl -X POST localhost:3000/bookings/L018/cancel -H 'content-type: application/json' \
+  -d '{"reason":"family called"}'
+# {"late":true,"charge":"full","tutorPaid":true,"hoursNotice":0,"frees_slot":true}
+
+# Moving never overwrites: a new row, and the old one points at it
+curl -X POST localhost:3000/bookings/L034/move -H 'content-type: application/json' \
+  -d '{"room_id":"R4","tutor_id":"T2"}'
+# 201, moved_from.superseded_by = B0035
+
+curl "localhost:3000/schedule?date=2026-03-04"          # the day, by tutor, clashes flagged
+curl "localhost:3000/changes?since=2026-03-05T16:00:00%2B07:00"   # what moved after the cut-off
+```
+
+`GET /schedule?date=2026-03-04` on the seeded week shows both sides of the argument in the brief at
+once: the exam pair sitting quietly in R1 as a pair, and L007/L008 flagged
+`student_double_booked` — the same shape, one deliberate, one an accident.
+
+## Layout
+
+```
+prisma/schema.prisma            models; comments explain what is NOT enforced here
+prisma/migrations/0001_init/    hand-edited: CHECK constraints + partial unique indexes
+src/rules.ts                    every rule that compares rows; pure, no database
+src/routes.ts                   the five endpoints; every write inside one transaction
+src/seed.ts                     CSV -> database, then the audit above
+src/server.ts                   node:http, no framework
+test/rules.test.ts              one test per rule, built from rows that really occur
+```
+
+Runtime dependencies: Prisma. That is it — the HTTP layer is `node:http` and the tests are
+`node:test`, because five routes and fifteen assertions do not need anything else.
+
+## Notes for whoever reads this next
+
+- The rules are in one file with the brief's wording quoted next to each number. If the centre changes
+  its mind about the 4-hour window, there is exactly one line to change.
+- `npm run typecheck` runs `tsc --noEmit`; the code is strict-mode clean.
+- The API layer is verified by hand (the transcript above), not by automated tests. That is the first
+  gap I would close — see DECISIONS.md §4.
