@@ -93,11 +93,13 @@ export class BookingService {
 
   /** Check against the day's other lessons, then write. The only place rows are created. */
   private async insert(tx: Tx, input: BookingInput, ignoreIds: string[] = []) {
-    const existing: BookingLike[] = (await tx.booking.findMany({ where: { date: input.date } })).filter(
-      (b) => !ignoreIds.includes(b.id),
-    );
+    const [sameDay, total] = await Promise.all([
+      tx.booking.findMany({ where: { date: input.date } }),
+      tx.booking.count(),
+    ]);
 
-    const candidate: BookingLike = { id: formatId((await tx.booking.count()) + 1), status: 'booked', ...input };
+    const existing: BookingLike[] = sameDay.filter((b) => !ignoreIds.includes(b.id));
+    const candidate: BookingLike = { id: formatId(total + 1), status: 'booked', ...input };
     const violations = checkBooking(candidate, existing);
     if (violations.length) throw new ConflictError(violations);
 
@@ -110,10 +112,18 @@ export class BookingService {
     return booking;
   }
 
+  /**
+   * Both lookups are issued together, then judged in a fixed order: throwing from
+   * inside Promise.all would report whichever query happened to fail first, so a
+   * request with a bad tutor *and* a bad room would blame a different one each run.
+   */
   private async assertTutorAndRoomExist(tx: Tx, input: Pick<BookingInput, 'tutorId' | 'roomId'>) {
-    if (!(await tx.tutor.findUnique({ where: { id: input.tutorId } })))
-      throw new NotFoundError(`No tutor ${input.tutorId}`);
-    if (!(await tx.room.findUnique({ where: { id: input.roomId } })))
-      throw new NotFoundError(`No room ${input.roomId}`);
+    const [tutor, room] = await Promise.all([
+      tx.tutor.findUnique({ where: { id: input.tutorId } }),
+      tx.room.findUnique({ where: { id: input.roomId } }),
+    ]);
+
+    if (!tutor) throw new NotFoundError(`No tutor ${input.tutorId}`);
+    if (!room) throw new NotFoundError(`No room ${input.roomId}`);
   }
 }
