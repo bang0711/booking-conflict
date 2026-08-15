@@ -12,9 +12,25 @@ Requires Node 22.6+ (TypeScript runs directly; there is no build step).
 
 ```bash
 npm install
-npm run seed     # applies the migration, loads the export, prints the audit below
+npm run demo     # <- start here: seeds, starts the server, walks the whole story
 npm test         # 14 rule tests
-npm start        # http://localhost:3000
+npm run seed     # just the import + audit
+npm start        # http://localhost:3000, if you would rather poke it yourself
+```
+
+`npm run demo` is the fastest way to see whether this works. It seeds the export,
+starts the real server, and makes live HTTP calls for every rule — printing what the
+brief says should happen next to what actually came back, so a wrong answer is obvious
+without reading any code:
+
+```
+A second lesson for T1 at 09:00 on the 10th (what L033/L034 already did)
+  expected: 409 tutor_double_booked
+  got:      409  tutor_double_booked (in the way: L033, L034)
+...
+Move L022, which is today — the tutor already has their day
+  expected: 201, and tutor_must_be_told=true
+  got:      201  L022 (13:00) -> B0038 (14:00), superseded_by=B0038, tutor_must_be_told=true
 ```
 
 **Pinned "today": `2026-03-06T09:00:00+07:00`** — Friday of the seed week, the day tutor T1 is over
@@ -112,6 +128,7 @@ src/rules.ts                    every rule that compares rows; pure, no database
 src/routes.ts                   the five endpoints; every write inside one transaction
 src/seed.ts                     CSV -> database, then the audit above
 src/server.ts                   node:http, no framework
+src/demo.ts                     `npm run demo`: the whole story over real HTTP
 test/rules.test.ts              one test per rule, built from rows that really occur
 ```
 
@@ -123,5 +140,8 @@ Runtime dependencies: Prisma. That is it — the HTTP layer is `node:http` and t
 - The rules are in one file with the brief's wording quoted next to each number. If the centre changes
   its mind about the 4-hour window, there is exactly one line to change.
 - `npm run typecheck` runs `tsc --noEmit`; the code is strict-mode clean.
-- The API layer is verified by hand (the transcript above), not by automated tests. That is the first
-  gap I would close — see DECISIONS.md §4.
+- `npm run demo` exercises the HTTP layer end to end, but it *prints* rather than *asserts*. Real
+  route tests are the first gap I would close — see DECISIONS.md §4.
+- There is no UI. The brief asks for an API and one endpoint I rejected; a screen would have cost the
+  time that went into the rules. `GET /schedule` is the data the owner's "see today" screen would
+  render, and `npm run demo` prints it.

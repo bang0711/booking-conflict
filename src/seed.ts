@@ -49,7 +49,7 @@ function pairKey(r: Row): string | null {
   return `PAIR-${r.date}-${r.start_time}-${r.tutor_id}-${r.room}`;
 }
 
-async function main() {
+export async function seed({ audit = true }: { audit?: boolean } = {}) {
   const tutors = readCsv('tutors.csv');
   const lessons = readCsv('lessons_export.csv');
 
@@ -66,12 +66,6 @@ async function main() {
   await prisma.room.createMany({
     data: Array.from({ length: ROOM_COUNT }, (_, i) => ({ id: `R${i + 1}` })),
   });
-
-  const pairIds = new Map<string, string>();
-  for (const r of lessons) {
-    const key = pairKey(r);
-    if (key) pairIds.set(key, key);
-  }
 
   const rows = lessons.map((r) => ({
     id: r.lesson_id!,
@@ -92,9 +86,7 @@ async function main() {
   for (const row of rows) await prisma.booking.create({ data: row });
 
   console.log(`Loaded ${tutors.length} tutors, ${ROOM_COUNT} rooms, ${rows.length} lessons.\n`);
-  report(rows);
-
-  await prisma.$disconnect();
+  if (audit) report(rows);
 }
 
 function report(rows: (BookingLike & { note: string; cancelledAt: Date | null })[]) {
@@ -137,8 +129,12 @@ function report(rows: (BookingLike & { note: string; cancelledAt: Date | null })
   console.log('');
 }
 
-main().catch(async (err) => {
-  console.error(err);
-  await prisma.$disconnect();
-  process.exit(1);
-});
+// Only when run directly — src/demo.ts imports seed() and drives it itself.
+if (process.argv[1]?.endsWith('seed.ts')) {
+  seed()
+    .catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    })
+    .finally(() => prisma.$disconnect());
+}

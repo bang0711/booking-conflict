@@ -10,6 +10,7 @@
   "scripts": {
     "migrate": "prisma migrate deploy",
     "seed": "npm run migrate && node --experimental-strip-types --no-warnings src/seed.ts",
+    "demo": "npm run migrate && node --experimental-strip-types --no-warnings src/demo.ts",
     "start": "node --experimental-strip-types --no-warnings src/server.ts",
     "test": "node --experimental-strip-types --no-warnings --test test/rules.test.ts",
     "typecheck": "tsc --noEmit"

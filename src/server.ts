@@ -29,27 +29,33 @@ async function route(method: string, path: string, url: URL, body: Record<string
   return { status: 404, body: { error: 'not_found', message: `No route for ${method} ${path}` } };
 }
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
-  let result: Result;
-  try {
-    result = await route(req.method ?? 'GET', url.pathname, url, await readJson(req));
-  } catch (err) {
-    console.error(err);
-    result = { status: 500, body: { error: 'server_error', message: (err as Error).message } };
-  }
-  res.writeHead(result.status, { 'content-type': 'application/json' });
-  res.end(JSON.stringify(result.body, null, 2));
-});
-
-server.listen(PORT, () => {
-  console.log(`Bright Path scheduling API on http://localhost:${PORT}`);
-  console.log(`Pinned "now" is ${now().toISOString()} (2026-03-06 09:00 in Da Nang).`);
-});
-
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(signal, () => {
-    server.close();
-    void prisma.$disconnect().then(() => process.exit(0));
+/** Exported so src/demo.ts can drive the real HTTP surface on its own port. */
+export function createApp() {
+  return createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    let result: Result;
+    try {
+      result = await route(req.method ?? 'GET', url.pathname, url, await readJson(req));
+    } catch (err) {
+      console.error(err);
+      result = { status: 500, body: { error: 'server_error', message: (err as Error).message } };
+    }
+    res.writeHead(result.status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(result.body, null, 2));
   });
+}
+
+if (process.argv[1]?.endsWith('server.ts')) {
+  const server = createApp();
+  server.listen(PORT, () => {
+    console.log(`Bright Path scheduling API on http://localhost:${PORT}`);
+    console.log(`Pinned "now" is ${now().toISOString()} (2026-03-06 09:00 in Da Nang).`);
+  });
+
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(signal, () => {
+      server.close();
+      void prisma.$disconnect().then(() => process.exit(0));
+    });
+  }
 }
