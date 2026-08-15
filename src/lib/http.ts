@@ -1,98 +1,47 @@
-// The transport. Knows about methods, paths and status codes, and nothing about
-// tutors, rooms or cancellation windows.
+// Express glue. Two middlewares and a base class, all of it about transport.
+//
+// Express 5 forwards a rejected promise from a handler to the error middleware,
+// so route handlers can be plain async functions and every HttpError a service
+// throws lands in one place.
 
-import type { IncomingMessage } from 'node:http';
+import type { Router as ExpressRouter, Request, Response, NextFunction } from 'express';
 import { HttpError } from './errors.ts';
 
-export type Result = { status: number; body: unknown };
+/** A group of endpoints for one resource. */
+export abstract class BaseRouter {
+  /** The Express router this group serves. */
+  abstract build(): ExpressRouter;
 
-export type RequestContext = {
-  params: Record<string, string>;
-  query: URLSearchParams;
-  body: Record<string, unknown>;
-};
-
-export type Handler = (ctx: RequestContext) => Promise<Result> | Result;
-
-type Compiled = { method: string; regex: RegExp; keys: string[]; handler: Handler };
-
-export const ok = (body: unknown, status = 200): Result => ({ status, body });
-
-/** 'POST /bookings/:id/cancel' -> a regex plus the names of its parameters. */
-function compile(method: string, pattern: string): Omit<Compiled, 'handler'> {
-  const keys: string[] = [];
-  const source = pattern
-    .split('/')
-    .map((segment) => {
-      if (!segment.startsWith(':')) return segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      keys.push(segment.slice(1));
-      return '([^/]+)';
-    })
-    .join('/');
-  return { method, regex: new RegExp(`^${source}$`), keys };
+  /** The paths it serves, for the 404 body and as the closest thing to docs. */
+  abstract paths(): string[];
 }
 
-/**
- * Base class for a group of endpoints. A subclass declares what it serves in
- * `routes` and gets matching, parameter extraction and error translation for free.
- */
-export abstract class Router {
-  /** Keyed by 'METHOD /path/:param'. */
-  protected abstract table(): Record<string, Handler>;
+/** Turns a thrown HttpError into its status code; anything else is a real 500. */
+export function errorHandler(err: unknown, _req: Request, res: Response, next: NextFunction): void {
+  if (res.headersSent) return next(err);
 
-  private compiled?: Compiled[];
-
-  private get definitions(): Compiled[] {
-    if (!this.compiled) {
-      this.compiled = Object.entries(this.table()).map(([key, handler]) => {
-        const [method, pattern] = key.split(' ');
-        return { ...compile(method!, pattern!), handler };
-      });
-    }
-    return this.compiled;
+  if (err instanceof HttpError) {
+    res.status(err.status).json({ error: err.code, message: err.message, ...err.details() });
+    return;
   }
 
-  /** The paths this router serves, for the 404 body and for tests. */
-  paths(): string[] {
-    return Object.keys(this.table());
+  // express.json() rejects a malformed body with its own SyntaxError.
+  if (err instanceof SyntaxError && 'body' in err) {
+    res.status(400).json({ error: 'bad_request', message: 'Request body is not valid JSON' });
+    return;
   }
 
-  /** Returns null when this router serves nothing at that path, so a parent can try the next one. */
-  async dispatch(
-    method: string,
-    path: string,
-    query: URLSearchParams,
-    body: Record<string, unknown>,
-  ): Promise<Result | null> {
-    for (const route of this.definitions) {
-      if (route.method !== method) continue;
-      const match = route.regex.exec(path);
-      if (!match) continue;
-
-      const params = Object.fromEntries(route.keys.map((key, i) => [key, decodeURIComponent(match[i + 1]!)]));
-      try {
-        return await route.handler({ params, query, body });
-      } catch (err) {
-        if (err instanceof HttpError) return toResult(err);
-        throw err;
-      }
-    }
-    return null; // no match here; the parent router tries the next one
-  }
+  console.error(err);
+  res.status(500).json({ error: 'server_error', message: (err as Error).message });
 }
 
-export const toResult = (err: HttpError): Result => ({
-  status: err.status,
-  body: { error: err.code, message: err.message, ...err.details() },
-});
-
-export async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(chunk as Buffer);
-  if (!chunks.length) return {};
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch {
-    throw new SyntaxError('Request body is not valid JSON');
-  }
-}
+/** A 404 that tells you what the API does serve. */
+export const notFoundHandler =
+  (paths: () => string[]) =>
+  (req: Request, res: Response): void => {
+    res.status(404).json({
+      error: 'not_found',
+      message: `No route for ${req.method} ${req.path}`,
+      routes: paths(),
+    });
+  };

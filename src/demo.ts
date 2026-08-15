@@ -43,8 +43,9 @@ async function main() {
 
   await seed();
 
-  const server = createApp();
-  await new Promise<void>((resolve) => server.listen(PORT, resolve));
+  const server = await new Promise<import('node:http').Server>((resolve) => {
+    const s = createApp().listen(PORT, () => resolve(s));
+  });
 
   rule('1 · THE SAME MISTAKES, REFUSED THIS TIME');
 

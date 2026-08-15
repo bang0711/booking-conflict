@@ -127,7 +127,7 @@ prisma/migrations/0001_init/    hand-edited: CHECK constraints + partial unique 
 
 src/rules.ts                    the centre's rules; pure functions, no database
 src/lib/                        plumbing only
-  http.ts                         Router base class, Result, JSON body reading
+  http.ts                         BaseRouter, the error middleware, the 404
   errors.ts                       BadRequest / NotFound / Conflict
   time.ts                         wall clock <-> instant, in one timezone
   prisma.ts                       the client, and the pinned "now"
@@ -136,7 +136,7 @@ src/routes/booking/             booking.route.ts | .service.ts | .utils.ts
 src/routes/schedule/            schedule.route.ts | .service.ts | .utils.ts
 
 src/seed.ts                     CSV -> database, then the audit above
-src/server.ts                   node:http; bytes in, bytes out
+src/server.ts                   Express: JSON in, JSON out
 src/demo.ts                     `npm run demo`: the whole story over real HTTP
 test/rules.test.ts              one test per rule, built from rows that really occur
 ```
@@ -154,8 +154,12 @@ Four layers, and each one is allowed to know less than the one above it:
 `GET /nope` answers with every route the API serves — which is also the quickest way to see that
 `PUT /bookings/:id` is missing on purpose.
 
-Runtime dependencies: Prisma. That is it — the HTTP layer is `node:http` and the tests are
-`node:test`, because five routes and fifteen assertions do not need anything else.
+Runtime dependencies: Express and Prisma. Tests run on `node:test` — fifteen assertions over pure
+functions do not need a framework, and the rules are the part worth testing.
+
+Express 5 forwards a rejected promise to the error middleware, so handlers are plain `async`
+functions and every refusal a service throws is translated in exactly one place
+(`src/lib/http.ts`).
 
 ## Notes for whoever reads this next
 
