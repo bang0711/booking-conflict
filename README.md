@@ -136,7 +136,8 @@ src/routes/booking/             booking.route.ts | .service.ts | .utils.ts
 src/routes/schedule/            schedule.route.ts | .service.ts | .utils.ts
 
 src/seed.ts                     CSV -> database, then the audit above
-src/server.ts                   Express: JSON in, JSON out
+src/app.ts                      the Express app: middleware, router, error handler
+src/server.ts                   listens on a port; nothing else
 src/demo.ts                     `npm run demo`: the whole story over real HTTP
 test/rules.test.ts              one test per rule, built from rows that really occur
 ```

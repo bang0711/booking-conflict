@@ -4,7 +4,7 @@
 // things the front desk actually does. Every line printed is a live HTTP response.
 
 import { seed } from './seed.ts';
-import { createApp } from './server.ts';
+import app from './app.ts';
 import { prisma, now } from './lib/prisma.ts';
 
 const PORT = 3301;
@@ -44,7 +44,7 @@ async function main() {
   await seed();
 
   const server = await new Promise<import('node:http').Server>((resolve) => {
-    const s = createApp().listen(PORT, () => resolve(s));
+    const s = app.listen(PORT, () => resolve(s));
   });
 
   rule('1 · THE SAME MISTAKES, REFUSED THIS TIME');
