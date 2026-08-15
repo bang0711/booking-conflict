@@ -73,8 +73,9 @@ model Booking {
   tutor Tutor @relation(fields: [tutorId], references: [id])
   room  Room  @relation(fields: [roomId], references: [id])
 
+  // Only the access path the code actually uses: every rule check and both read
+  // views load one day and compare in memory, so nothing ever queries by tutor or
+  // room. Indexes for those existed and were dropped in 0002 — see that migration.
   @@index([date])
-  @@index([tutorId, date])
-  @@index([roomId, date])
   @@map("bookings")
 }
